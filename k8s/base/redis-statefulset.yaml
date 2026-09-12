@@ -1,0 +1,33 @@
+# StatefulSet, not Deployment: a Deployment backed by an RWO PVC with the
+# default RollingUpdate strategy deadlocks on rollout — the new pod can't
+# attach a volume the old pod still holds, so the rollout hangs forever.
+# StatefulSet's default OrderedReady pod management terminates the old pod
+# before creating the new one, avoiding that.
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: redis
+  namespace: maestro
+spec:
+  serviceName: redis
+  replicas: 1
+  selector:
+    matchLabels:
+      app: redis
+  template:
+    metadata:
+      labels:
+        app: redis
+    spec:
+      containers:
+        - name: redis
+          image: redis:7-alpine
+          ports:
+            - containerPort: 6379
+          readinessProbe:
+            exec:
+              command: ["redis-cli", "ping"]
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 10

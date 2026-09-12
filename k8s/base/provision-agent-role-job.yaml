@@ -1,0 +1,51 @@
+# NOTE: this Job runs scripts/provision_agent_role.py using the backend
+# application image, which does not exist yet (built in Session 2). Manifest
+# is written now for completeness but should NOT be applied until the image
+# has been built and loaded into the Kind cluster.
+#
+# scripts/provision_agent_role.py needs (via app/config.py Settings, i.e.
+# from the environment): POSTGRES_USER, POSTGRES_PASSWORD, POSTGRES_HOST,
+# POSTGRES_PORT, POSTGRES_DB, AGENT_READONLY_DB_USER, AGENT_READONLY_DB_PASSWORD.
+# It connects directly to Postgres with asyncpg (not through the app).
+#
+# The script is already idempotent: role creation is wrapped in
+# `DO $$ IF NOT EXISTS ... ELSE ALTER ROLE ... END $$`, and all GRANT
+# statements are idempotent by nature — re-applying this Job is always safe.
+#
+# An initContainer waits on pg_isready against the postgres Service rather
+# than relying on any assumed startup ordering.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: provision-agent-role
+  namespace: maestro
+spec:
+  backoffLimit: 3
+  template:
+    spec:
+      restartPolicy: Never
+      initContainers:
+        - name: wait-for-postgres
+          image: pgvector/pgvector:pg16
+          envFrom:
+            - configMapRef:
+                name: maestro-config
+            - secretRef:
+                name: maestro-secrets
+          command:
+            - sh
+            - -c
+            - |
+              until pg_isready -h "$POSTGRES_HOST" -p "$POSTGRES_PORT" -U "$POSTGRES_USER" -d "$POSTGRES_DB"; do
+                echo "waiting for postgres...";
+                sleep 2;
+              done
+      containers:
+        - name: provision-agent-role
+          image: maestro-backend:local
+          command: ["python", "scripts/provision_agent_role.py"]
+          envFrom:
+            - configMapRef:
+                name: maestro-config
+            - secretRef:
+                name: maestro-secrets

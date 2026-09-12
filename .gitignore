@@ -10,3 +10,4 @@ __pycache__/
 /data/
 celerybeat-schedule
 celerybeat.pid
+k8s/base/secret.yaml

@@ -1,0 +1,25 @@
+# Non-sensitive application config, matching the variable names in .env_example
+# exactly. POSTGRES_USER / POSTGRES_PASSWORD and all other secret-bearing vars
+# live in secret.yaml instead (see secret.example.yaml).
+#
+# REDIS_URL is included for parity with .env_example, but note it is not
+# actually read anywhere in the codebase today (app/config.py has no
+# `redis_url` field) — the app reaches Redis exclusively via
+# CELERY_BROKER_URL / CELERY_RESULT_BACKEND. Kept here rather than dropped,
+# since removing an existing .env var name wasn't asked for.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: maestro-config
+  namespace: maestro
+data:
+  POSTGRES_HOST: "postgres"
+  POSTGRES_PORT: "5432"
+  POSTGRES_DB: "maestro"
+
+  REDIS_URL: "redis://redis:6379/0"
+  CELERY_BROKER_URL: "redis://redis:6379/0"
+  CELERY_RESULT_BACKEND: "redis://redis:6379/1"
+
+  APP_ENV: "development"
+  LOG_LEVEL: "info"

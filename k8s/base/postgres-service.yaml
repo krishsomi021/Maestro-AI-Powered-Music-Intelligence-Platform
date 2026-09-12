@@ -1,0 +1,36 @@
+# Two Services, both required, for different reasons:
+#
+# postgres-headless (clusterIP: None) is what the StatefulSet's `serviceName`
+# points at. StatefulSets need a headless Service to hand out stable per-pod
+# DNS names (postgres-0.postgres-headless.maestro.svc.cluster.local) — that's
+# how a single-replica Postgres gets a durable identity across pod restarts.
+#
+# postgres is a normal ClusterIP Service on 5432 that everything else
+# (FastAPI, worker, beat, the provisioning Job) actually connects to by a
+# short, stable name — mirrors POSTGRES_HOST=postgres in configmap.yaml and
+# how Compose service DNS worked.
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres-headless
+  namespace: maestro
+spec:
+  clusterIP: None
+  selector:
+    app: postgres
+  ports:
+    - port: 5432
+      targetPort: 5432
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+  namespace: maestro
+spec:
+  type: ClusterIP
+  selector:
+    app: postgres
+  ports:
+    - port: 5432
+      targetPort: 5432
