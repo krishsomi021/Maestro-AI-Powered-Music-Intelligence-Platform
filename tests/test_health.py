@@ -51,6 +51,9 @@ async def test_readiness_body_names_failed_dependency(client):
     assert "postgres" in resp.json()["error"]
 
     with patch(
+        "app.api.routes.health._check_postgres",
+        return_value=None,
+    ), patch(
         "app.api.routes.health._check_redis",
         side_effect=Exception("timeout"),
     ):
