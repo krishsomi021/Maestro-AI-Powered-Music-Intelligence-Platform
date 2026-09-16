@@ -1,7 +1,6 @@
 # NOTE: this Job runs scripts/provision_agent_role.py using the backend
-# application image, which does not exist yet (built in Session 2). Manifest
-# is written now for completeness but should NOT be applied until the image
-# has been built and loaded into the Kind cluster.
+# application image, built and kind-loaded as maestro-backend:dev in Session 2
+# (see k8s/README.md). Apply this Job after the workload manifests.
 #
 # scripts/provision_agent_role.py needs (via app/config.py Settings, i.e.
 # from the environment): POSTGRES_USER, POSTGRES_PASSWORD, POSTGRES_HOST,
@@ -42,7 +41,8 @@ spec:
               done
       containers:
         - name: provision-agent-role
-          image: maestro-backend:local
+          image: maestro-backend:dev
+          imagePullPolicy: IfNotPresent
           command: ["python", "scripts/provision_agent_role.py"]
           envFrom:
             - configMapRef:

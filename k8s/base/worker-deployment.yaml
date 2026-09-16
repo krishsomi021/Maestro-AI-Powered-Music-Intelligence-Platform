@@ -1,0 +1,41 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: celery-worker
+  namespace: maestro
+spec:
+  replicas: 1 # HPA comes in Session 4
+  selector:
+    matchLabels:
+      app: celery-worker
+  template:
+    metadata:
+      labels:
+        app: celery-worker
+    spec:
+      # ETL enrichment processes up to 200 tracks at ~1s each, so the 30s default
+      # SIGKILLs mid-task on every scale-down or rollout. task_acks_late saves the
+      # job from being lost, but it silently re-runs expensive work from scratch —
+      # 300s gives an in-flight enrichment run room to finish cleanly instead.
+      terminationGracePeriodSeconds: 300
+      containers:
+        - name: celery-worker
+          image: maestro-backend:dev
+          imagePullPolicy: IfNotPresent
+          # Both queues are required: dropping dead_letter means handle_dead_letter
+          # tasks queue forever with no consumer.
+          command:
+            - celery
+            - -A
+            - worker.celery_app
+            - worker
+            - --loglevel=info
+            - -Q
+            - celery,dead_letter
+          envFrom:
+            - configMapRef:
+                name: maestro-config
+            - secretRef:
+                name: maestro-secrets
+          # No Service — workers only make outbound connections (Postgres, Redis,
+          # Anthropic, Spotify), they never accept inbound traffic.

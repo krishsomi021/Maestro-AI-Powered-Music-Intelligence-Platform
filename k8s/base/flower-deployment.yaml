@@ -1,0 +1,38 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: flower
+  namespace: maestro
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: flower
+  template:
+    metadata:
+      labels:
+        app: flower
+    spec:
+      containers:
+        - name: flower
+          image: maestro-backend:dev
+          imagePullPolicy: IfNotPresent
+          command:
+            - celery
+            - -A
+            - worker.celery_app
+            - flower
+            - --port=5555
+          ports:
+            - containerPort: 5555
+          # envFrom BOTH ConfigMap and Secret: `-A worker.celery_app` imports the
+          # same Settings object the worker does, and pydantic validates required
+          # fields at import time. A ConfigMap-only env would CrashLoopBackOff
+          # before Flower ever got to read a broker URL.
+          envFrom:
+            - configMapRef:
+                name: maestro-config
+            - secretRef:
+                name: maestro-secrets
+          # Flower has no authentication, so it is deliberately NOT exposed via
+          # the Ingress in Session 3. Access is port-forward only.

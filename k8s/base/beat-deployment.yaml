@@ -1,0 +1,45 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: celery-beat
+  namespace: maestro
+spec:
+  # Hard requirement: two Beats means duplicate scheduled ETL triggers.
+  replicas: 1
+  # Recreate, not RollingUpdate — a rolling update would briefly run two Beat pods
+  # at once, which is exactly the duplicate-trigger scenario replicas:1 is meant
+  # to prevent.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: celery-beat
+  template:
+    metadata:
+      labels:
+        app: celery-beat
+    spec:
+      containers:
+        - name: celery-beat
+          image: maestro-backend:dev
+          imagePullPolicy: IfNotPresent
+          # This is a Deployment, not a CronJob: Beat is a long-running scheduler
+          # process that owns its own tick loop (checks the schedule continuously
+          # and fires due tasks), not a one-shot command Kubernetes should invoke
+          # on a schedule.
+          command:
+            - celery
+            - -A
+            - worker.celery_app
+            - beat
+            - --loglevel=info
+            - --schedule=/tmp/celerybeat-schedule
+          envFrom:
+            - configMapRef:
+                name: maestro-config
+            - secretRef:
+                name: maestro-secrets
+          # No PVC: the schedule file is ephemeral by design, and
+          # trigger_etl_sync is guarded by its own idempotency key — losing the
+          # schedule file on a pod restart just means Beat rebuilds it, it does
+          # not risk a duplicate ETL run.
